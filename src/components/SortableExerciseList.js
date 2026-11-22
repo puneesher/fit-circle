@@ -154,7 +154,7 @@ export default function SortableExerciseList({ routineId, initialItems }) {
     setItems((prev) =>
       prev.map((item, i) =>
         i === editingIndex
-          ? { ...item, ...updatedItem, Exercise: item.Exercise }
+          ? { ...item, ...updatedItem, Exercise: updatedItem.Exercise ?? item.Exercise }
           : item,
       ),
     );

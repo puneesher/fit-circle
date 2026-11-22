@@ -76,6 +76,8 @@ export default function RoutineItemEditor({
   const [unit, setUnit] = useState("lb");
   const [note, setNote] = useState("");
   const [unilateral, setUnilateral] = useState(false);
+  const [hasBar, setHasBar] = useState(false);
+  const [barWeight, setBarWeight] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -93,6 +95,10 @@ export default function RoutineItemEditor({
       setUnit(item.Unit ?? "lb");
       setNote(item.Note ?? "");
       setUnilateral(Boolean(item.Unilateral));
+      setHasBar(Boolean(item.Exercise?.HasBar));
+      setBarWeight(
+        item.Exercise?.BarWeight != null ? String(item.Exercise.BarWeight) : "",
+      );
       setError(null);
     }
   }
@@ -131,7 +137,25 @@ export default function RoutineItemEditor({
       if (!res.ok) throw new Error("Failed to save.");
 
       const data = await res.json();
-      const updated = sessionId ? data.updatedItem : data;
+      let updated = sessionId ? data.updatedItem : data;
+
+      // Bar settings live on the exercise (shared across routines), so they
+      // are saved separately and only in routine mode.
+      if (!sessionId && item.Exercise?._id) {
+        const exRes = await fetch(`/api/exercises/${item.Exercise._id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            HasBar: hasBar,
+            BarWeight:
+              hasBar && String(barWeight).trim() !== ""
+                ? Number(barWeight)
+                : undefined,
+          }),
+        });
+        if (!exRes.ok) throw new Error("Saved item, but failed to save bar settings.");
+        updated = { ...updated, Exercise: await exRes.json() };
+      }
       onSaved(updated);
     } catch (err) {
       setError(err.message);
@@ -279,6 +303,53 @@ export default function RoutineItemEditor({
             </button>
           </div>
 
+          {/* Bar (exercise-level setting, routine mode only) */}
+          {!sessionId && item.Exercise?._id && (
+            <div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    Uses a bar
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    Bar weight is added to the logged weight. Applies to this
+                    exercise in all routines.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hasBar}
+                  onClick={() => setHasBar((v) => !v)}
+                  className={`relative ml-3 h-7 w-12 shrink-0 rounded-full border transition-colors ${
+                    hasBar
+                      ? "border-zinc-900 bg-zinc-900 dark:border-zinc-100 dark:bg-zinc-100"
+                      : "border-zinc-300 bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-700"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-5.5 w-5.5 rounded-full shadow transition-transform ${
+                      hasBar
+                        ? "translate-x-5 bg-white dark:bg-zinc-900"
+                        : "translate-x-0 bg-white dark:bg-zinc-400"
+                    }`}
+                  />
+                </button>
+              </div>
+              {hasBar && (
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={barWeight}
+                  onChange={(e) => setBarWeight(e.target.value)}
+                  placeholder="Bar weight (blank = 20 kg / 45 lb)"
+                  aria-label="Bar weight"
+                  className={`${inputClass} mt-2`}
+                />
+              )}
+            </div>
+          )}
           {/* Note */}
           <div>
             <label htmlFor="item-note" className="mb-1 block text-xs font-medium text-zinc-500">
