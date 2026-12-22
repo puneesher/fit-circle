@@ -75,8 +75,9 @@ export function withEffectiveWeight(item, session) {
 
   // Apply weight override from weightQueues
   const latestWeight = getLatestQueuedWeight(session, item.exerciseId);
-  if (latestWeight != null && item.Weight != null) {
+  if (latestWeight != null) {
     result = { ...result, Weight: latestWeight };
+    if (!result.Unit) result.Unit = session?.weightUnits?.[item.exerciseId] ?? "lb";
   }
 
   // Apply sets/reps overrides from exerciseOverrides

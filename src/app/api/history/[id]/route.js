@@ -41,8 +41,8 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const { sets, reps } = body;
-    const result = await setExerciseWeight(id, exerciseId, weight != null ? Number(weight) : null, userId, sets != null ? Number(sets) : null, reps != null ? Number(reps) : null);
+    const { sets, reps, unit } = body;
+    const result = await setExerciseWeight(id, exerciseId, weight != null ? Number(weight) : null, userId, sets != null ? Number(sets) : null, reps != null ? Number(reps) : null, unit);
     if (!result) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }

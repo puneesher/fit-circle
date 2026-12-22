@@ -89,7 +89,7 @@ export default function PageClient({
     }
   }
 
-  async function saveWeight(exerciseId, { weight, sets, reps }) {
+  async function saveWeight(exerciseId, { weight, sets, reps, unit }) {
     if (!session) return;
 
     setLoading(true);
@@ -99,7 +99,7 @@ export default function PageClient({
       const res = await fetch(`/api/history/${session._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "setWeight", exerciseId, weight, sets, reps, userId: username }),
+        body: JSON.stringify({ action: "setWeight", exerciseId, weight, sets, reps, unit, userId: username }),
       });
 
       if (!res.ok) {

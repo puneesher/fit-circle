@@ -68,7 +68,7 @@ export async function rotateRoutineToEnd(routineId) {
   const storage = getRoutineStorage();
   // Must use readAll() for writes to avoid overwriting other users' data
   const routines = await storage.readAll();
-  const index = routines.findIndex((entry) => entry._id === routineId);
+  const index = routines.findIndex((entry) => String(entry._id) === String(routineId));
 
   if (index === -1) return routines;
 
@@ -82,7 +82,7 @@ export async function rotateItemToEnd(routineId, exerciseId) {
   const storage = getRoutineStorage();
   // Must use readAll() for writes to avoid overwriting other users' data
   const routines = await storage.readAll();
-  const routine = routines.find((entry) => entry._id === routineId);
+  const routine = routines.find((entry) => String(entry._id) === String(routineId));
 
   if (!routine) return null;
 
@@ -135,6 +135,40 @@ export async function startWorkoutDay(routineId, userId) {
   };
 }
 
+/**
+ * Update a routine item with what was actually done in a workout. When the
+ * values differ from what the routine had, the previous values are appended to
+ * the item's `History` so changes (e.g. 4x12 @ 60 -> 4x15 @ 70) stay visible.
+ */
+async function updateRoutineItemFromWorkout(routineId, exerciseId, next) {
+  const storage = getRoutineStorage();
+  // Must use readAll() for writes to avoid overwriting other users' data
+  const routines = await storage.readAll();
+  const routine = routines.find((entry) => String(entry._id) === String(routineId));
+  const target = routine?.Items.find((entry) => entry.exerciseId === exerciseId);
+  if (!target) return;
+
+  const keys = ["Sets", "Reps", "Weight"];
+  const changed = keys.some((k) => next[k] != null && next[k] !== target[k]);
+  if (!changed) return;
+
+  const hadValues = keys.some((k) => target[k] != null);
+  if (hadValues) {
+    const previous = { replacedOn: todayDate() };
+    for (const k of [...keys, "Unit"]) {
+      if (target[k] != null) previous[k] = target[k];
+    }
+    target.History = [...(target.History ?? []), previous];
+  }
+
+  for (const k of keys) {
+    if (next[k] != null) target[k] = next[k];
+  }
+  if (next.Weight != null && !target.Unit) target.Unit = next.Unit ?? "lb";
+
+  await storage.writeAll(routines);
+}
+
 export async function completeExercise(sessionId, exerciseId, userId) {
   const historyStorage = getHistoryStorage();
   // Must use readAll() for writes to avoid overwriting other users' data
@@ -156,7 +190,11 @@ export async function completeExercise(sessionId, exerciseId, userId) {
   );
   if (alreadyDone) return { session, routine };
 
-  const { Exercise, ...itemSnapshot } = item;
+  // History is routine bookkeeping, not part of a completed-item snapshot.
+  const { Exercise, History, ...itemSnapshot } = item;
+  const overrides = session.exerciseOverrides?.[exerciseId];
+  if (overrides?.Sets != null) itemSnapshot.Sets = overrides.Sets;
+  if (overrides?.Reps != null) itemSnapshot.Reps = overrides.Reps;
   const queuedWeight = getLatestQueuedWeight(session, exerciseId);
 
   // The weight being logged: a queued override wins over the item's own weight.
@@ -195,6 +233,15 @@ export async function completeExercise(sessionId, exerciseId, userId) {
   }
 
   await historyStorage.writeAll(history);
+
+  // Keep the routine in sync with the last workout (plates only, without the
+  // bar, since the bar is added again when the set is logged).
+  await updateRoutineItemFromWorkout(session.routineId, exerciseId, {
+    Sets: itemSnapshot.Sets,
+    Reps: itemSnapshot.Reps,
+    Weight: loggedWeight != null ? Number(loggedWeight) : undefined,
+    Unit: itemSnapshot.Unit ?? session.weightUnits?.[exerciseId],
+  });
   await rotateItemToEnd(session.routineId, exerciseId);
 
   const updatedRoutine = await getRoutineWithExercises(session.routineId);
@@ -205,7 +252,7 @@ export async function completeExercise(sessionId, exerciseId, userId) {
   };
 }
 
-export async function setExerciseWeight(sessionId, exerciseId, weight, userId, sets, reps) {
+export async function setExerciseWeight(sessionId, exerciseId, weight, userId, sets, reps, unit) {
   const historyStorage = getHistoryStorage();
   // Must use readAll() for writes to avoid overwriting other users' data
   const history = await historyStorage.readAll();
@@ -229,6 +276,25 @@ export async function setExerciseWeight(sessionId, exerciseId, weight, userId, s
       session.weightQueues[exerciseId] = [];
     }
     session.weightQueues[exerciseId].push(weight);
+    if (unit === "kg" || unit === "lb") {
+      session.weightUnits = { ...(session.weightUnits ?? {}), [exerciseId]: unit };
+    }
+
+    // If the routine has no weight for this exercise yet, save it there too
+    // so future workouts start from it.
+    if (item.Weight == null) {
+      const routineStorage = getRoutineStorage();
+      const routines = await routineStorage.readAll();
+      const routineDoc = routines.find((r) => String(r._id) === String(session.routineId));
+      const target = routineDoc?.Items.find(
+        (entry) => entry.exerciseId === exerciseId && entry.Weight == null,
+      );
+      if (target) {
+        target.Weight = weight;
+        if (!target.Unit) target.Unit = unit === "kg" ? "kg" : "lb";
+        await routineStorage.writeAll(routines);
+      }
+    }
   }
 
   // Update sets/reps overrides on the session

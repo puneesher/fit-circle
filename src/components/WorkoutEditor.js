@@ -16,6 +16,7 @@ export default function WorkoutEditor({
   const [weight, setWeight] = useState(item?.Weight ?? 0);
   const [sets, setSets] = useState(item?.Sets ?? 4);
   const [reps, setReps] = useState(item?.Reps ?? 12);
+  const [unit, setUnit] = useState(item?.Unit ?? "lb");
 
   // Reset the form when a different item is opened. Adjusting state during
   // render (rather than in an effect) avoids an extra render pass.
@@ -27,6 +28,7 @@ export default function WorkoutEditor({
       setWeight(item.Weight ?? 0);
       setSets(item.Sets ?? 4);
       setReps(item.Reps ?? 12);
+      setUnit(item.Unit ?? "lb");
     }
   }
 
@@ -140,8 +142,7 @@ export default function WorkoutEditor({
           </div>
 
           {/* Weight */}
-          {item.Weight != null && (
-            <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">Weight</span>
               <div className="flex items-center gap-3">
                 <button
@@ -153,7 +154,7 @@ export default function WorkoutEditor({
                   −5
                 </button>
                 <span className="min-w-[5rem] text-center text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                  {formatWeight({ ...item, Weight: weight })}
+                  {formatWeight({ ...item, Weight: weight, Unit: item.Unit ?? unit })}
                 </span>
                 <button
                   type="button"
@@ -163,9 +164,20 @@ export default function WorkoutEditor({
                 >
                   +5
                 </button>
+                {!item.Unit && (
+                  <select
+                    value={unit}
+                    disabled={loading}
+                    onChange={(e) => setUnit(e.target.value)}
+                    aria-label="Weight unit"
+                    className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-50"
+                  >
+                    <option value="lb">lb</option>
+                    <option value="kg">kg</option>
+                  </select>
+                )}
               </div>
             </div>
-          )}
         </div>
 
         {/* Actions */}
@@ -181,7 +193,7 @@ export default function WorkoutEditor({
           <button
             type="button"
             disabled={loading}
-            onClick={() => onConfirm({ weight, sets, reps })}
+            onClick={() => onConfirm({ weight, sets, reps, unit })}
             className="flex-1 rounded-lg border border-zinc-300 px-3 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             Save
@@ -190,7 +202,7 @@ export default function WorkoutEditor({
             <button
               type="button"
               disabled={loading}
-              onClick={() => onAdd({ weight, sets, reps })}
+              onClick={() => onAdd({ weight, sets, reps, unit })}
               className="flex-1 rounded-lg bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               Add

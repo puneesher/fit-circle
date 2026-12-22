@@ -20,7 +20,7 @@ export async function PATCH(request, { params }) {
   const storage = getRoutineStorage();
   const routines = await storage.readAll();
 
-  const routineIndex = routines.findIndex((r) => r._id === id);
+  const routineIndex = routines.findIndex((r) => String(r._id) === String(id));
   if (routineIndex === -1) {
     return NextResponse.json({ error: "Routine not found" }, { status: 404 });
   }
