@@ -161,6 +161,9 @@ export default function AppHeaderNav({ links, username, brandHref, profileHref, 
                 <Link href="/data/groups" className={menuItemClass}>
                   Muscle Groups
                 </Link>
+                <Link href="/data/gifs" className={menuItemClass}>
+                  Exercise GIFs
+                </Link>
               </div>
             )}
           </div>

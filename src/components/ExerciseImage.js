@@ -2,12 +2,15 @@
 
 import Image from "next/image";
 
-function isLocalImage(src) {
-  return src.startsWith("/");
+// Local files and external URLs (e.g. fitnessprogramer.com GIFs) skip the Next
+// image optimizer, which also keeps animated GIFs animated and means external
+// hosts don't have to be listed in next.config.
+function isUnoptimized(src) {
+  return src.startsWith("/") || /^https?:\/\//i.test(src);
 }
 
 export default function ExerciseImage({ src, alt, className, sizes, fill }) {
-  const unoptimized = isLocalImage(src);
+  const unoptimized = isUnoptimized(src);
 
   if (fill) {
     return (
